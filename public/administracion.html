@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Eficiencia - Operaciones Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; padding: 15px; color: #2c3e50; margin: 0; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2 { border-bottom: 2px solid #34495e; padding-bottom: 10px; margin-top: 0; display: flex; justify-content: space-between; align-items: center; font-size: 20px;}
+
+        .grid-header { display: grid; grid-template-columns: 3fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 15px; }
+
+        label { font-weight: 600; display: block; margin-bottom: 5px; font-size: 13px; color: #34495e; }
+        textarea, select { width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px; box-sizing: border-box; }
+
+        button.btn-primary { width: 100%; padding: 15px; background-color: #2980b9; color: white; border: none; border-radius: 4px; font-size: 15px; cursor: pointer; font-weight: bold; text-transform: uppercase; margin-top: 10px; transition: 0.2s;}
+        button.btn-primary:hover { background-color: #2471a3; }
+        button:disabled { background-color: #95a5a6 !important; cursor: not-allowed; }
+
+        .btn-toggle-tabla { background-color: #6c757d; color: white; border: none; width: 100%; margin-top: 15px; padding: 8px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: bold; }
+        .btn-toggle-tabla:hover { background-color: #5a6268; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; display: none; font-size: 12px; }
+        th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background-color: #f1f3f5; color: #495057; font-weight: 600; text-transform: uppercase; }
+        tr:hover { background-color: #f8f9fa; }
+        td select { padding: 4px; font-size: 12px; margin: 0; width: 100%; }
+
+        .resultados { margin-top: 20px; display: none; }
+
+        .res-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 15px; }
+        .res-box { background: #f8f9fa; padding: 12px; border-radius: 6px; border: 1px solid #e9ecef; text-align: center; display: flex; flex-direction: column; justify-content: center;}
+        .res-box span { display: block; font-size: 11px; color: #6c757d; text-transform: uppercase; font-weight: bold; margin-bottom: 3px;}
+        .res-box strong { font-size: 18px; color: #2c3e50; line-height: 1.2;}
+
+        .total-box { color: white; padding: 12px; border-radius: 6px; border: 1px solid #e9ecef; text-align: center; display: flex; flex-direction: column; justify-content: center; margin-bottom: 15px;}
+        .loading-spinner { font-size: 14px; color: #e67e22; background: #fff3cd; padding: 10px; border-radius: 4px; text-align: center; margin-bottom: 15px; display: none; font-weight: bold;}
+
+        /* --- LAYOUT TRACKING + MAPA --- */
+        .tracking-mapa-wrapper {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .tracking-box {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-y: auto;
+            max-height: 480px;
+        }
+        .tracking-box h4 { margin: 0 0 10px 0; color: #2c3e50; border-bottom: 1px solid #f1f3f5; padding-bottom: 5px; }
+
+        #mapaRuta {
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+            min-height: 380px;
+            height: 100%;
+        }
+
+        .ruta-viaje { color: #6c757d; border-left: 2px dashed #adb5bd; padding-left: 12px; padding-bottom: 6px; padding-top: 2px; font-size: 12px; margin-left: 5px;}
+        .ruta-step { font-weight: 600; margin-bottom: 4px; color: #34495e; font-size: 13px;}
+        .ruta-cliente { color: #495057; margin-left: 13px; border-left: 3px solid #3498db; padding-left: 10px; padding-bottom: 6px; padding-top: 4px; margin-bottom: 4px; background: #f8f9fa; border-radius: 0 4px 4px 0; font-size: 12px;}
+        .ruta-peaje { color: #d35400; border-left: 3px solid #e67e22; padding-left: 12px; padding-top: 6px; padding-bottom: 6px; background: #fff8f3; border-radius: 0 4px 4px 0; margin-bottom: 10px; font-size: 12px;}
+
+        .num-parada-tracking {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #2980b9;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 800;
+            margin-right: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,.18);
+        }
+        .tracking-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 10px 0;
+            clear: both;
+        }
+        .btn-imprimir-tracking {
+            background: #2c3e50;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 0;
+            width: auto;
+            line-height: 1.2;
+            box-shadow: 0 2px 6px rgba(0,0,0,.12);
+        }
+        .btn-imprimir-tracking:hover { background: #1f2d3a; }
+        .btn-ruta-operativa {
+            background: #2980b9;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 0;
+            width: auto;
+            line-height: 1.2;
+            box-shadow: 0 2px 6px rgba(0,0,0,.12);
+        }
+        .btn-ruta-operativa:hover { background:#2471a3; }
+        .btn-ruta-reset { background:#7f8c8d; }
+        .btn-ruta-reset:hover { background:#6c7a7d; }
+        .tracking-toolbar-info {
+            margin-right: auto;
+            font-size: 12px;
+            color: #5d6d7e;
+            font-weight: 600;
+        }
+        .control-restriccion-ruta {
+            margin-left: 8px;
+            padding: 3px 5px;
+            font-size: 11px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            background: #fff;
+            color: #34495e;
+            width: auto;
+            max-width: 165px;
+        }
+        .badge-restriccion-ruta {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 5px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+        .comentario-ruta-wrap {
+            margin-top: 6px;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+        }
+        .comentario-ruta-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #6c757d;
+            padding-top: 5px;
+            white-space: nowrap;
+        }
+        .comentario-ruta-input {
+            width: 100%;
+            min-height: 28px;
+            resize: vertical;
+            padding: 5px 7px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            font-size: 11px;
+            color: #34495e;
+            box-sizing: border-box;
+            background: #fff;
+        }
+        .comentario-ruta-print {
+            display: none;
+            margin-top: 4px;
+            padding: 4px 6px;
+            background: #fffdf2;
+            border-left: 3px solid #f1c40f;
+            border-radius: 0 4px 4px 0;
+            font-size: 11px;
+            color: #6c5700;
+            font-weight: 600;
+        }
+        .print-title { display: none; }
+
+        /* MODO PRE-IMPRESIÓN EN PANTALLA
+           Se activa antes de window.print() para que Leaflet cargue tiles con el tamaño real de impresión.
+           Sin esto, Chrome cambia el tamaño recién en la vista previa y el mapa puede salir blanco/cortado. */
+        body.print-tracking-activo #trackingMapaWrapper {
+            display: grid !important;
+            grid-template-columns: 48% 52% !important;
+            gap: 22px !important;
+            width: 100% !important;
+            height: 690px !important;
+            margin: 0 !important;
+            align-items: stretch !important;
+        }
+
+        body.print-tracking-activo .tracking-box {
+            max-height: none !important;
+            height: 690px !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        body.print-tracking-activo #mapaRuta {
+            height: 690px !important;
+            min-height: 690px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
+
+        body.print-tracking-activo #mapaRuta .leaflet-container,
+        body.print-tracking-activo #mapaRuta.leaflet-container {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        @media print { body.print-tracking-activo .control-restriccion-ruta { display:none !important; } }
+
+
+
+        /* --- IMPRESIÓN ADMINISTRACIÓN --- */
+        #adminPrintReport { display: none; }
+        .btn-imprimir-admin { background:#5d3fd3; color:#fff; border:none; border-radius:4px; padding:9px 14px; font-size:12px; cursor:pointer; font-weight:800; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+        .btn-imprimir-admin:hover { background:#4b31b0; }
+        .admin-print-report h4 { margin:0 0 8px 0; font-size:14px; color:#24364a; border-bottom:1px solid #d9e2ec; padding-bottom:5px; }
+        .admin-kpi-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; margin-bottom:8px; }
+        .admin-kpi { border:1px solid #d9e2ec; border-radius:6px; padding:6px; background:#f8fafc; }
+        .admin-kpi span { display:block; font-size:9px; color:#6c757d; text-transform:uppercase; font-weight:800; }
+        .admin-kpi b { display:block; font-size:13px; color:#22313f; margin-top:2px; }
+        .admin-section-title { font-size:11px; font-weight:900; color:#24364a; margin:8px 0 4px 0; }
+        .admin-table { width:100%; border-collapse:collapse; display:table !important; font-size:9px; margin:0 0 6px 0; }
+        .admin-table th { background:#eef3f8; color:#2c3e50; border:1px solid #d9e2ec; padding:4px; text-align:left; }
+        .admin-table td { border:1px solid #e4e9ef; padding:4px; vertical-align:top; }
+        .admin-table .num { text-align:right; white-space:nowrap; }
+        .admin-total-row td { font-weight:900; background:#f7fbf7; }
+        .admin-note { font-size:9px; color:#6c757d; margin-top:4px; }
+
+        @media print {
+            body.print-admin-activo .container {
+                max-width:none !important; width:100% !important; margin:0 !important; padding:0 !important;
+                box-shadow:none !important; border-radius:0 !important;
+            }
+            body.print-admin-activo h2,
+            body.print-admin-activo .grid-header,
+            body.print-admin-activo .grid-5,
+            body.print-admin-activo #btnProcesar,
+            body.print-admin-activo #mainSpinner,
+            body.print-admin-activo #btnToggleTabla,
+            body.print-admin-activo #tablaPedidos,
+            body.print-admin-activo #semaforoContainer,
+            body.print-admin-activo .res-grid,
+            body.print-admin-activo #panelFinanzas,
+            body.print-admin-activo #outLog,
+            body.print-admin-activo .tracking-toolbar,
+            body.print-admin-activo .btn-imprimir-tracking,
+            body.print-admin-activo .btn-imprimir-admin,
+            body.print-admin-activo #panelTracking,
+            body.print-admin-activo .control-restriccion-ruta,
+            body.print-admin-activo .comentario-ruta-wrap { display:none !important; }
+
+            body.print-admin-activo .resultados,
+            body.print-admin-activo #panelResultados,
+            body.print-admin-activo #trackingMapaWrapper { display:block !important; }
+
+            body.print-admin-activo .print-title {
+                display:block !important; font-size:15px; font-weight:900; margin:0 0 5px 0; padding-bottom:4px; border-bottom:1px solid #d6dde3;
+            }
+            body.print-admin-activo .print-title::after { content:' — Administración'; }
+
+            body.print-admin-activo #trackingMapaWrapper {
+                display:grid !important; grid-template-columns:54% 46% !important; gap:5mm !important;
+                width:100% !important; height:183mm !important; margin:0 !important; break-inside:avoid; page-break-inside:avoid;
+            }
+            body.print-admin-activo #adminPrintReport {
+                display:block !important; max-height:none !important; height:183mm !important; overflow:hidden !important;
+                padding:6px 8px !important; border:1px solid #d6dde3 !important; box-sizing:border-box !important; background:#fff !important;
+            }
+            body.print-admin-activo #mapaRuta {
+                height:183mm !important; min-height:183mm !important; border:1px solid #d6dde3 !important; box-sizing:border-box !important;
+            }
+            body.print-admin-activo .leaflet-control-zoom,
+            body.print-admin-activo .leaflet-control-attribution { display:none !important; }
+            body.print-admin-activo #mapaRuta img,
+            body.print-admin-activo #mapaRuta .leaflet-tile { max-width:none !important; opacity:1 !important; visibility:visible !important; }
+            body.print-admin-activo #mapaRuta svg { max-width:none !important; }
+        }
+
+        @media print {
+            @page { size: A4 landscape; margin: 8mm; }
+
+            body {
+                background: #fff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                color: #2c3e50 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            body.print-tracking-activo .container {
+                max-width: none !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+            }
+
+            body.print-tracking-activo h2,
+            body.print-tracking-activo .grid-header,
+            body.print-tracking-activo .grid-5,
+            body.print-tracking-activo #btnProcesar,
+            body.print-tracking-activo #mainSpinner,
+            body.print-tracking-activo #btnToggleTabla,
+            body.print-tracking-activo #tablaPedidos,
+            body.print-tracking-activo #semaforoContainer,
+            body.print-tracking-activo .res-grid,
+            body.print-tracking-activo #panelFinanzas,
+            body.print-tracking-activo #outLog,
+            body.print-tracking-activo .tracking-toolbar,
+            body.print-tracking-activo .btn-imprimir-tracking,
+            body.print-tracking-activo .control-restriccion-ruta,
+            body.print-tracking-activo .comentario-ruta-wrap {
+                display: none !important;
+            }
+            body.print-tracking-activo .comentario-ruta-print:not(:empty) {
+                display: block !important;
+            }
+
+            body.print-tracking-activo .resultados,
+            body.print-tracking-activo #panelResultados,
+            body.print-tracking-activo #trackingMapaWrapper {
+                display: block !important;
+            }
+
+            body.print-tracking-activo .print-title {
+                display: block !important;
+                font-size: 15px;
+                font-weight: 800;
+                margin: 0 0 5px 0;
+                padding-bottom: 4px;
+                border-bottom: 1px solid #d6dde3;
+            }
+
+            body.print-tracking-activo #trackingMapaWrapper {
+                display: grid !important;
+                grid-template-columns: 48% 52% !important;
+                gap: 6mm !important;
+                width: 100% !important;
+                height: 183mm !important;
+                margin: 0 !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            body.print-tracking-activo .tracking-box {
+                max-height: none !important;
+                height: 183mm !important;
+                overflow: hidden !important;
+                padding: 6px 8px !important;
+                border: 1px solid #d6dde3 !important;
+                font-size: 10px !important;
+                box-sizing: border-box !important;
+            }
+
+            body.print-tracking-activo #mapaRuta {
+                height: 183mm !important;
+                min-height: 183mm !important;
+                border: 1px solid #d6dde3 !important;
+                box-sizing: border-box !important;
+            }
+
+            body.print-tracking-activo .ruta-step {
+                font-size: 11px !important;
+                margin-bottom: 2px !important;
+            }
+
+            body.print-tracking-activo .ruta-viaje {
+                font-size: 10px !important;
+                padding-left: 8px !important;
+                padding-bottom: 3px !important;
+                margin-left: 4px !important;
+            }
+
+            body.print-tracking-activo .ruta-cliente {
+                font-size: 10px !important;
+                padding: 3px 5px 3px 7px !important;
+                margin-left: 12px !important;
+                margin-bottom: 2px !important;
+            }
+
+            body.print-tracking-activo .ruta-cliente span {
+                font-size: 9px !important;
+            }
+
+            body.print-tracking-activo .num-parada-tracking {
+                width: 18px !important;
+                height: 18px !important;
+                font-size: 10px !important;
+                margin-right: 4px !important;
+            }
+
+            body.print-tracking-activo .leaflet-control-zoom,
+            body.print-tracking-activo .leaflet-control-attribution { display: none !important; }
+
+            body.print-tracking-activo #mapaRuta .leaflet-container,
+            body.print-tracking-activo #mapaRuta.leaflet-container {
+                background: #eef2f4 !important;
+            }
+
+            body.print-tracking-activo #mapaRuta img,
+            body.print-tracking-activo #mapaRuta .leaflet-tile {
+                max-width: none !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+            }
+
+            body.print-tracking-activo #mapaRuta svg {
+                max-width: none !important;
+            }
+        }
+
+        .debug-container-parallel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 15px; }
+        .finanzas-debug { background: #f1f8fd; border: 1px dashed #3498db; padding: 12px; border-radius: 4px; font-size: 12px; margin-bottom: 0; height: 100%; box-sizing: border-box; line-height: 1.4;}
+        .finanzas-admin { background: #eafaf1; border: 1px dashed #2ecc71; }
+
+        .error-box { background: #fdf3e7; color: #c0392b; padding: 10px; border-radius: 4px; border-left: 4px solid #e67e22; font-size: 12px; margin-bottom: 15px; display: none;}
+
+        /* Leaflet fix para contenedor dinámico */
+        .leaflet-container { font-family: 'Segoe UI', sans-serif; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2><span>💰 Panel de Rentabilidad y Optimización - Administración</span> <small style="font-size: 12px; color: #27ae60;">● Modo Financiero</small></h2>
+
+    <div class="grid-header">
+        <div>
+            <label>1. Pegar tabla de pedidos (Formato Excel)</label>
+            <textarea id="pasteArea" rows="3" placeholder="Pega desde FECHA hasta Direccion..."></textarea>
+        </div>
+        <div>
+            <label>2. Urgencia Genérica</label>
+            <select id="tipoProductoGlobal">
+                <option value="24hs">24 HS</option>
+                <option value="48hs" selected>48 HS</option>
+                <option value="72hs">72 HS</option>
+                <option value="URGENTE">URGENTES</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="grid-5">
+        <div>
+            <label>Zona Destino</label>
+            <select id="zonaCompra" onchange="recalcularSiHayDatos()">
+                <option value="Tarifa A">Tarifa A</option>
+                <option value="Tarifa B" selected>Tarifa B</option>
+            </select>
+        </div>
+        <div>
+            <label>Transporte Evaluado</label>
+            <select id="transporte" onchange="recalcularSiHayDatos()">
+                <option value="BAGUR GUSTAVO MARTIN">BAGUR GUSTAVO MARTIN</option>
+                <option value="FERNANDEZ LEZCANO CRISTIAN LAUREANO">FERNANDEZ LEZCANO</option>
+                <option value="MARTINEZ JULIO CESAR" selected>MARTINEZ JULIO CESAR</option>
+                <option value="SLI">SLI</option>
+                <option value="RAGO LOGISTICA SRL">RAGO LOGISTICA SRL</option>
+            </select>
+        </div>
+        <div>
+            <label>Equipo Evaluado</label>
+            <select id="tipoEquipo" onchange="recalcularSiHayDatos()">
+                <option value="0.5 TN">0.5 TN</option>
+                <option value="2TN">2 TN</option>
+                <option value="4TN" selected>4 TN</option>
+                <option value="8TN">8 TN</option>
+                <option value="14TN">14 TN</option>
+                <option value="SEMI">SEMI</option>
+            </select>
+        </div>
+        <div>
+            <label>Ayudante</label>
+            <select id="ayudante" onchange="recalcularSiHayDatos()">
+                <option value="No" selected>Sin Ayudante</option>
+                <option value="Si">Con Ayudante</option>
+            </select>
+        </div>
+        <div>
+            <label>Vuelta</label>
+            <select id="vuelta" onchange="recalcularSiHayDatos()">
+                <option value="Normal">Primera Vuelta</option>
+                <option value="Segunda Vuelta">Segunda Vuelta</option>
+            </select>
+        </div>
+    </div>
+
+    <button id="btnProcesar" class="btn-primary" onclick="procesarDatos()">Calcular Rentabilidad y Analizar Mercado</button>
+
+    <div id="mainSpinner" class="loading-spinner">Mapeando ruta, clientes y cruzando matriz de costos... ⏳</div>
+
+    <button class="btn-toggle-tabla" id="btnToggleTabla" onclick="toggleTablaPedidos()" style="display: none;">VER DETALLE DE PEDIDOS Y PRECIOS ⬇</button>
+    <table id="tablaPedidos">
+        <thead>
+            <tr><th>Delivery</th><th>Serie</th><th>Destino</th><th>Cliente</th><th>Kilos</th><th>Urgencia</th><th>Tarifa x Kg</th><th>Ingreso Total</th></tr>
+        </thead>
+        <tbody id="tablaBody"></tbody>
+    </table>
+
+    <div class="resultados" id="panelResultados">
+
+        <div class="total-box" id="semaforoContainer">
+            <span id="labelSemaforo">ESTADO DE RENTABILIDAD DEL VIAJE</span><br>
+            <strong id="outSemaforo" style="font-size: 18px;">---</strong>
+            <div id="outMargen" style="margin-top:5px; font-weight: bold; font-size: 13px;">0%</div>
+        </div>
+
+        <div class="res-grid">
+            <div class="res-box"><span>Distancia</span><strong id="outKm" style="font-size: 16px;">0 km</strong></div>
+            <div class="res-box"><span>Tiempo (Operativo)</span><strong id="outTiempo">0 hs 0 min</strong></div>
+            <div class="res-box"><span>Kilos Totales</span><strong id="outKilos">0 kg</strong></div>
+            <div class="res-box"><span>Ocupación</span><strong id="outOcupacion">0%</strong></div>
+            <div class="res-box"><span>Ingreso Bruto</span><strong id="outVenta" style="color: #27ae60;">$ 0</strong></div>
+        </div>
+
+        <div id="panelFinanzas" class="debug-container-parallel"></div>
+
+        <div id="trackingToolbar" class="tracking-toolbar" style="display:none;">
+            <span class="tracking-toolbar-info">Orden automático o posición manual por parada</span>
+            <button class="btn-ruta-operativa" onclick="ejecutarCalculoBackend()">🔁 Recalcular recorrido</button>
+            <button class="btn-ruta-operativa btn-ruta-reset" onclick="restaurarRutaAutomatica()">↩ Automático</button>
+            <button id="btnImprimirTracking" class="btn-imprimir-tracking" onclick="imprimirTrackingMapa()">🖨️ Imprimir tracking + mapa</button>
+            <button id="btnImprimirAdmin" class="btn-imprimir-admin" onclick="imprimirAdministracion()">🧾 Imprimir administración</button>
+        </div>
+
+        <!-- WRAPPER TRACKING + MAPA -->
+        <div class="print-title">Tracking de entrega + mapa de ruta</div>
+        <div id="trackingMapaWrapper" class="tracking-mapa-wrapper" style="display:none;">
+            <div id="panelTracking" class="tracking-box"></div>
+            <div id="adminPrintReport" class="tracking-box admin-print-report"></div>
+            <div id="mapaRuta"></div>
+        </div>
+
+        <div id="outLog" class="error-box"></div>
+    </div>
+</div>
+
+<script src="/shared.js"></script>
+<script>
+
+    const MINUTOS_CALLEJEO_POR_PARADA = 20;
+    const MINUTOS_DESCARGA_BASE = 25;
+    const MINUTOS_EXTRA_POR_500KG = 10;
+    const MINUTOS_DESCARGA_RAPIDA_BASE = 15;
+    const MINUTOS_EXTRA_RAPIDA_POR_500KG = 3;
+
+    // Variable global para el mapa Leaflet
+    let mapaLeaflet = null;
+    let ultimaBoundsMapaRuta = null;
+    let redibujarMarcadoresRutaActual = null;
+    let ultimoResumenAdmin = null;
+
+    function esperar(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function siguienteFrame() {
+        return new Promise(resolve => requestAnimationFrame(resolve));
+    }
+
+    function esperarImagen(img, timeout = 3500) {
+        return new Promise(resolve => {
+            if (img.complete && img.naturalWidth > 0) return resolve();
+
+            let done = false;
+            const terminar = () => {
+                if (done) return;
+                done = true;
+                img.removeEventListener('load', terminar);
+                img.removeEventListener('error', terminar);
+                resolve();
+            };
+
+            img.addEventListener('load', terminar, { once: true });
+            img.addEventListener('error', terminar, { once: true });
+            setTimeout(terminar, timeout);
+        });
+    }
+
+    async function esperarTilesMapa() {
+        const tiles = Array.from(document.querySelectorAll('#mapaRuta .leaflet-tile'));
+        if (!tiles.length) {
+            await esperar(500);
+            return;
+        }
+        await Promise.all(tiles.map(t => esperarImagen(t)));
+        await esperar(250);
+    }
+
+    async function prepararMapaParaImpresion() {
+        // La clase print-tracking-activo ahora también fuerza en pantalla el tamaño final de impresión.
+        // Así Leaflet carga mosaicos/tiles con el tamaño correcto ANTES de abrir la vista previa de Chrome.
+        if (!mapaLeaflet) return;
+
+        const contenedor = document.getElementById('mapaRuta');
+        if (contenedor) {
+            contenedor.style.height = '690px';
+            contenedor.style.minHeight = '690px';
+            contenedor.style.width = '100%';
+        }
+
+        for (let i = 0; i < 6; i++) {
+            await siguienteFrame();
+            mapaLeaflet.invalidateSize(true);
+            if (ultimaBoundsMapaRuta) {
+                mapaLeaflet.fitBounds(ultimaBoundsMapaRuta, { padding: [26, 26], animate: false });
+            }
+            if (typeof redibujarMarcadoresRutaActual === 'function') {
+                redibujarMarcadoresRutaActual();
+            }
+            await esperar(280);
+        }
+
+        await esperarTilesMapa();
+        mapaLeaflet.invalidateSize(true);
+        if (ultimaBoundsMapaRuta) mapaLeaflet.fitBounds(ultimaBoundsMapaRuta, { padding: [26, 26], animate: false });
+        if (typeof redibujarMarcadoresRutaActual === 'function') redibujarMarcadoresRutaActual();
+        await esperarTilesMapa();
+    }
+
+
+    function formatoMoneda(valor) {
+        const n = Number(valor || 0);
+        return n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
+    }
+
+    function textoSeguro(valor) {
+        return String(valor === undefined || valor === null ? '' : valor)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function generarReporteAdministracion(ctx) {
+        if (!ctx || !ctx.data) return;
+        const data = ctx.data;
+        const costoFlete = Number(data.costoFleteAplicado || (data.costoCompraTotal - data.peajeAplicado - data.costoAyudanteAplicado) || 0);
+        const costoPeaje = Number(data.peajeAplicado || 0);
+        const costoAyudante = Number(data.costoAyudanteAplicado || 0);
+        const costoTotal = Number(data.costoCompraTotal || 0);
+        const ventaTotal = Number(data.ventaTotal || 0);
+        const utilidad = Number(data.rentabilidad || (ventaTotal - costoTotal));
+        const margen = Number(data.margenPorcentual || 0);
+        const ocupacion = ctx.capMax > 0 ? (ctx.kilosTotales / ctx.capMax) * 100 : 0;
+
+        const fecha = new Date().toLocaleString('es-AR', { hour12:false });
+        let html = `<h4>🧾 Resumen administrativo del viaje</h4>`;
+        html += `<div class="admin-note">Generado: ${fecha}</div>`;
+        html += `<div class="admin-kpi-grid">`;
+        html += `<div class="admin-kpi"><span>Transporte</span><b>${textoSeguro(ctx.selTransp)}</b></div>`;
+        html += `<div class="admin-kpi"><span>Equipo</span><b>${textoSeguro(ctx.selEquipo)}</b></div>`;
+        html += `<div class="admin-kpi"><span>Zona</span><b>${textoSeguro(ctx.zonaCompra)}</b></div>`;
+        html += `<div class="admin-kpi"><span>Vuelta</span><b>${textoSeguro(ctx.vuelta)}</b></div>`;
+        html += `<div class="admin-kpi"><span>Kilos</span><b>${ctx.kilosTotales.toLocaleString('es-AR')} kg</b></div>`;
+        html += `<div class="admin-kpi"><span>Ocupación</span><b>${ocupacion.toFixed(1)}%</b></div>`;
+        html += `<div class="admin-kpi"><span>Km ida</span><b>${ctx.kmRecorridoIda.toFixed(1)} km</b></div>`;
+        html += `<div class="admin-kpi"><span>Km total</span><b>${(ctx.kmRecorridoIda + (ctx.esSLI ? ctx.kmVuelta : 0)).toFixed(1)} km</b></div>`;
+        html += `</div>`;
+
+        html += `<div class="admin-section-title">Valores del viaje</div>`;
+        html += `<table class="admin-table"><tbody>`;
+        html += `<tr><td>Venta / ingreso total</td><td class="num">${formatoMoneda(ventaTotal)}</td></tr>`;
+        html += `<tr><td>Costo flete</td><td class="num">${formatoMoneda(costoFlete)}</td></tr>`;
+        html += `<tr><td>Peajes</td><td class="num">${formatoMoneda(costoPeaje)}</td></tr>`;
+        html += `<tr><td>Ayudante</td><td class="num">${formatoMoneda(costoAyudante)}</td></tr>`;
+        html += `<tr class="admin-total-row"><td>Costo total</td><td class="num">${formatoMoneda(costoTotal)}</td></tr>`;
+        html += `<tr class="admin-total-row"><td>Utilidad / cobertura</td><td class="num">${formatoMoneda(utilidad)}</td></tr>`;
+        html += `<tr class="admin-total-row"><td>Margen operativo</td><td class="num">${margen.toFixed(1)}%</td></tr>`;
+        html += `</tbody></table>`;
+
+        if (Array.isArray(data.topRanking) && data.topRanking.length) {
+            html += `<div class="admin-section-title">Ranking comparativo</div>`;
+            html += `<table class="admin-table"><thead><tr><th>#</th><th>Transporte</th><th>Equipo</th><th class="num">Costo</th><th class="num">Utilidad</th><th class="num">Margen</th></tr></thead><tbody>`;
+            data.topRanking.slice(0,5).forEach((r, i) => {
+                html += `<tr><td>${i+1}</td><td>${textoSeguro(r.transporte)}</td><td>${textoSeguro(r.equipo)}</td><td class="num">${formatoMoneda(r.costoTotal)}</td><td class="num">${formatoMoneda(r.rentabilidad)}</td><td class="num">${Number(r.margen || 0).toFixed(1)}%</td></tr>`;
+            });
+            html += `</tbody></table>`;
+        }
+
+        html += `<div class="admin-section-title">Detalle valorizado por cliente / destino</div>`;
+        const agrupado = {};
+        ctx.listaPedidos.forEach(p => {
+            const key = p.cliente + '|' + p.ciudadMapa;
+            if (!agrupado[key]) agrupado[key] = { cliente:p.cliente, destino:p.ciudadMapa, kilos:0, ingreso:0, tarifa:p.tarifaAplicada || 0, obs: observacionesRuta[p.ciudadMapa] || '' };
+            agrupado[key].kilos += Number(p.kilos || 0);
+            agrupado[key].ingreso += Number(p.ingresoTotal || 0);
+            agrupado[key].tarifa = Number(p.tarifaAplicada || agrupado[key].tarifa || 0);
+        });
+        const filas = Object.values(agrupado).sort((a,b) => (ctx.ordenDestino[a.destino] || 999) - (ctx.ordenDestino[b.destino] || 999));
+        html += `<table class="admin-table"><thead><tr><th>Ord.</th><th>Cliente / destino</th><th class="num">Kg</th><th class="num">Tarifa</th><th class="num">Ingreso</th><th>Obs.</th></tr></thead><tbody>`;
+        filas.forEach(f => {
+            const ord = ctx.ordenDestino[f.destino] || '-';
+            html += `<tr><td>${ord}</td><td><b>${textoSeguro(f.cliente)}</b><br><span style="color:#6c757d;">${textoSeguro(f.destino)}</span></td><td class="num">${f.kilos.toLocaleString('es-AR')}</td><td class="num">${formatoMoneda(f.tarifa)}</td><td class="num">${formatoMoneda(f.ingreso)}</td><td>${textoSeguro(f.obs)}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        html += `<div class="admin-note">Nota: esta impresión incluye valores administrativos. No usar como hoja para el chofer si querés ocultar tarifas/costos.</div>`;
+
+        const panel = document.getElementById('adminPrintReport');
+        if (panel) panel.innerHTML = html;
+    }
+
+    async function imprimirAdministracion() {
+        const wrapper = document.getElementById('trackingMapaWrapper');
+        if (!wrapper || wrapper.style.display === 'none') {
+            alert('Primero generá una ruta para imprimir el resumen administrativo.');
+            return;
+        }
+        if (!ultimoResumenAdmin) {
+            alert('No encontré datos administrativos para imprimir. Recalculá el recorrido.');
+            return;
+        }
+        generarReporteAdministracion(ultimoResumenAdmin);
+        document.body.classList.add('print-admin-activo');
+        const mapa = document.getElementById('mapaRuta');
+        if (mapa) mapa.classList.add('preparando-impresion');
+        await prepararMapaParaImpresion();
+        window.print();
+    }
+
+    async function imprimirTrackingMapa() {
+        const wrapper = document.getElementById('trackingMapaWrapper');
+        if (!wrapper || wrapper.style.display === 'none') {
+            alert('Primero generá una ruta para imprimir el tracking y el mapa.');
+            return;
+        }
+
+        document.body.classList.add('print-tracking-activo');
+        const mapa = document.getElementById('mapaRuta');
+        if (mapa) mapa.classList.add('preparando-impresion');
+
+        await prepararMapaParaImpresion();
+        window.print();
+    }
+
+    window.addEventListener('beforeprint', () => {
+        if (mapaLeaflet) {
+            mapaLeaflet.invalidateSize(true);
+            if (ultimaBoundsMapaRuta) mapaLeaflet.fitBounds(ultimaBoundsMapaRuta, { padding: [18, 18], animate: false });
+            if (typeof redibujarMarcadoresRutaActual === 'function') redibujarMarcadoresRutaActual();
+        }
+    });
+
+    window.addEventListener('afterprint', () => {
+        document.body.classList.remove('print-tracking-activo');
+        document.body.classList.remove('print-admin-activo');
+        const mapa = document.getElementById('mapaRuta');
+        if (mapa) {
+            mapa.classList.remove('preparando-impresion');
+            mapa.style.height = '';
+            mapa.style.minHeight = '';
+            mapa.style.width = '';
+        }
+        setTimeout(() => {
+            if (mapaLeaflet) {
+                mapaLeaflet.invalidateSize(true);
+                if (ultimaBoundsMapaRuta) mapaLeaflet.fitBounds(ultimaBoundsMapaRuta, { padding: [32, 32], animate: false });
+                if (typeof redibujarMarcadoresRutaActual === 'function') redibujarMarcadoresRutaActual();
+            }
+        }, 220);
+    });
+
+    function getCapacidad(equipoStr) {
+        let eq = String(equipoStr).toUpperCase().replace(/\s+/g, '');
+        if (eq === "0.5TN" || eq.includes("0.5") || eq.includes("500KG")) return 500;
+        if (eq === "2TN") return 2000;
+        if (eq === "4TN") return 4000;
+        if (eq === "8TN") return 8000;
+        if (eq === "14TN") return 14000;
+        if (eq === "SEMI") return 28000;
+        return 4000;
+    }
+
+    const zonasPeaje = {
+        "CABA": ["CABA", "CAPITAL FEDERAL", "BARRACAS", "VILLA SOLDATI", "PARQUE PATRICIOS", "LA BOCA", "POMPEYA", "MATADEROS", "BUENOS AIRES"],
+        "SUR": ["QUILMES", "AVELLANEDA", "LA PLATA", "VILLA ELISA", "VALENTIN ALSINA", "BERAZATEGUI", "LANUS", "FLORENCIO VARELA", "SAN VICENTE", "PIÑEYRO", "TEMPERLEY"],
+        "OESTE": ["TAPIALES", "ITUZAINGO", "SAN JUSTO", "MORON", "MERLO", "CASEROS", "LOMAS DEL MIRADOR", "MORENO", "ISIDRO CASANOVA", "VIRREY DEL PINO", "LUJAN", "PARTIDO 3 DE FEBRERO"]
+    };
+
+    // Coordenadas aproximadas de localidades del GBA y CABA
+    const COORDS_LOCALIDADES = {
+        // Base
+        "BENAVIDEZ": { lat: -34.3700, lng: -58.6430 },
+        // NORTE
+        "TIGRE": { lat: -34.4260, lng: -58.5797 },
+        "DON TORCUATO": { lat: -34.4738, lng: -58.6225 },
+        "GENERAL PACHECO": { lat: -34.4580, lng: -58.6461 },
+        "GARÍN": { lat: -34.4250, lng: -58.7372 },
+        "GARIN": { lat: -34.4250, lng: -58.7372 },
+        "INGENIERO MASCHWITZ": { lat: -34.3903, lng: -58.7392 },
+        "ESCOBAR": { lat: -34.3469, lng: -58.7936 },
+        "BELÉN DE ESCOBAR": { lat: -34.3469, lng: -58.7936 },
+        "BELEN DE ESCOBAR": { lat: -34.3469, lng: -58.7936 },
+        "PILAR": { lat: -34.4587, lng: -58.9144 },
+        "NORDELTA": { lat: -34.3980, lng: -58.6440 },
+        "MARTINEZ": { lat: -34.4910, lng: -58.5157 },
+        "SAN ISIDRO": { lat: -34.4723, lng: -58.5268 },
+        "BECCAR": { lat: -34.4640, lng: -58.5380 },
+        "VICENTE LOPEZ": { lat: -34.5271, lng: -58.4760 },
+        "FLORIDA": { lat: -34.5218, lng: -58.4977 },
+        "OLIVOS": { lat: -34.5092, lng: -58.4927 },
+        "MUNRO": { lat: -34.5285, lng: -58.5199 },
+        "WILLIAM MORRIS": { lat: -34.5412, lng: -58.6282 },
+        "VILLA DEL PARQUE": { lat: -34.6069, lng: -58.4826 },
+        // NOROESTE / PARTIDO 3 DE FEBRERO
+        "PARTIDO 3 DE FEBRERO": { lat: -34.6050, lng: -58.5600 },
+        "3 DE FEBRERO": { lat: -34.6050, lng: -58.5600 },
+        "CASEROS": { lat: -34.6101, lng: -58.5643 },
+        "CIUDADELA": { lat: -34.6330, lng: -58.5416 },
+        "EL PALOMAR": { lat: -34.6086, lng: -58.5997 },
+        "HURLINGHAM": { lat: -34.5873, lng: -58.6384 },
+        "ITUZAINGO": { lat: -34.6585, lng: -58.6731 },
+        "MORON": { lat: -34.6534, lng: -58.6196 },
+        "HAEDO": { lat: -34.6430, lng: -58.5917 },
+        "CASTELAR": { lat: -34.6576, lng: -58.6468 },
+        "MERLO": { lat: -34.6696, lng: -58.7274 },
+        "MORENO": { lat: -34.6510, lng: -58.7899 },
+        "ISIDRO CASANOVA": { lat: -34.7072, lng: -58.5964 },
+        "GONZALEZ CATAN": { lat: -34.7736, lng: -58.6369 },
+        "SAN JUSTO": { lat: -34.6813, lng: -58.5601 },
+        "RAMOS MEJIA": { lat: -34.6516, lng: -58.5597 },
+        "TAPIALES": { lat: -34.6876, lng: -58.5301 },
+        "LOMAS DEL MIRADOR": { lat: -34.6718, lng: -58.5346 },
+        "VIRREY DEL PINO": { lat: -34.7625, lng: -58.7281 },
+        "LUJAN": { lat: -34.5703, lng: -59.1053 },
+        // SAN MARTIN
+        "SAN MARTIN": { lat: -34.5726, lng: -58.5370 },
+        "VILLA LYNCH": { lat: -34.5750, lng: -58.5230 },
+        "JOSE LEON SUAREZ": { lat: -34.5260, lng: -58.5660 },
+        "VILLA MAIPÚ": { lat: -34.5588, lng: -58.5466 },
+        "VILLA MAIPU": { lat: -34.5588, lng: -58.5466 },
+        // SUR
+        "AVELLANEDA": { lat: -34.6643, lng: -58.3649 },
+        "PIÑEYRO": { lat: -34.6693, lng: -58.3357 },
+        "SARANDÍ": { lat: -34.6820, lng: -58.3430 },
+        "SARANDI": { lat: -34.6820, lng: -58.3430 },
+        "DOCK SUD": { lat: -34.6610, lng: -58.3450 },
+        "LANUS": { lat: -34.7011, lng: -58.3879 },
+        "LOMAS DE ZAMORA": { lat: -34.7597, lng: -58.4003 },
+        "BANFIELD": { lat: -34.7429, lng: -58.3963 },
+        "TEMPERLEY": { lat: -34.7789, lng: -58.3982 },
+        "QUILMES": { lat: -34.7203, lng: -58.2543 },
+        "BERNAL": { lat: -34.7040, lng: -58.2811 },
+        "BERAZATEGUI": { lat: -34.7640, lng: -58.2109 },
+        "FLORENCIO VARELA": { lat: -34.8068, lng: -58.2755 },
+        "VALENTIN ALSINA": { lat: -34.6761, lng: -58.4006 },
+        "LANÚS": { lat: -34.7011, lng: -58.3879 },
+        "LA PLATA": { lat: -34.9206, lng: -57.9543 },
+        "VILLA ELISA": { lat: -34.8736, lng: -58.0926 },
+        "SAN VICENTE": { lat: -35.0226, lng: -58.4191 },
+        // CABA - barrios y zonas
+        "CABA": { lat: -34.6037, lng: -58.3816 },
+        "CAPITAL FEDERAL": { lat: -34.6037, lng: -58.3816 },
+        "BUENOS AIRES": { lat: -34.6037, lng: -58.3816 },
+        "BARRACAS": { lat: -34.6480, lng: -58.3780 },
+        "LA BOCA": { lat: -34.6345, lng: -58.3631 },
+        "POMPEYA": { lat: -34.6510, lng: -58.4180 },
+        "MATADEROS": { lat: -34.6658, lng: -58.5112 },
+        "VILLA SOLDATI": { lat: -34.6680, lng: -58.4380 },
+        "PARQUE PATRICIOS": { lat: -34.6410, lng: -58.4040 },
+        "FLORES": { lat: -34.6290, lng: -58.4600 },
+        "PALERMO": { lat: -34.5880, lng: -58.4310 },
+        "CABALLITO": { lat: -34.6200, lng: -58.4400 },
+        "VILLA URQUIZA": { lat: -34.5760, lng: -58.4900 },
+        "BALVANERA": { lat: -34.6100, lng: -58.3980 },
+        "ALMAGRO": { lat: -34.6130, lng: -58.4220 },
+        "BOEDO": { lat: -34.6270, lng: -58.4180 },
+        "VILLA PUEYRREDON": { lat: -34.5820, lng: -58.5020 },
+        "DEVOTO": { lat: -34.5940, lng: -58.5130 },
+        "VERSALLES": { lat: -34.6360, lng: -58.5070 },
+        "LINIERS": { lat: -34.6430, lng: -58.5180 },
+        "VILLA REAL": { lat: -34.6310, lng: -58.5010 },
+        "VILLA SANTA RITA": { lat: -34.6110, lng: -58.4820 },
+        "MONTE CASTRO": { lat: -34.6150, lng: -58.5080 },
+        // CORREDOR NORTE adicional
+        "PALERMO": { lat: -34.5880, lng: -58.4310 },
+    };
+
+    // Busca coordenadas extrayendo la CIUDAD del final de una dirección tipo "CALLE 1234, CIUDAD"
+    function buscarCoords(textoEntrada) {
+        // Partir por coma y probar desde el ÚLTIMO segmento hacia atrás
+        // Ej: "GUIRALDES 6071, SAN MARTIN" → probar "SAN MARTIN" primero
+        let partes = textoEntrada.split(",").map(s => s.trim().toUpperCase());
+
+        for (let i = partes.length - 1; i >= 0; i--) {
+            let parte = partes[i];
+            // Excluir segmentos que parecen calles (tienen números)
+            if (/\d/.test(parte) && i < partes.length - 1) continue;
+
+            // Búsqueda exacta
+            if (COORDS_LOCALIDADES[parte]) return COORDS_LOCALIDADES[parte];
+
+            // Búsqueda por contenido (el dict contiene la parte, o la parte contiene el dict)
+            for (let key of Object.keys(COORDS_LOCALIDADES)) {
+                if (parte === key) return COORDS_LOCALIDADES[key];
+                if (parte.includes(key) && key.length >= 4) return COORDS_LOCALIDADES[key];
+                if (key.includes(parte) && parte.length >= 4) return COORDS_LOCALIDADES[key];
+            }
+        }
+
+        // Fallback: búsqueda en todo el string original
+        let upper = textoEntrada.toUpperCase();
+        for (let key of Object.keys(COORDS_LOCALIDADES)) {
+            if (upper.includes(key) && key.length >= 5) return COORDS_LOCALIDADES[key];
+        }
+
+        return null;
+    }
+
+    // Decodifica la polilínea real que devuelve Google Maps Directions
+    function decodePolyline(encoded) {
+        if (!encoded) return [];
+        let points = [];
+        let index = 0, lat = 0, lng = 0;
+
+        while (index < encoded.length) {
+            let b, shift = 0, result = 0;
+            do {
+                b = encoded.charCodeAt(index++) - 63;
+                result |= (b & 0x1f) << shift;
+                shift += 5;
+            } while (b >= 0x20);
+            let dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            lat += dlat;
+
+            shift = 0;
+            result = 0;
+            do {
+                b = encoded.charCodeAt(index++) - 63;
+                result |= (b & 0x1f) << shift;
+                shift += 5;
+            } while (b >= 0x20);
+            let dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            lng += dlng;
+
+            points.push([lat / 1e5, lng / 1e5]);
+        }
+        return points;
+    }
+
+    // Inicializar o actualizar el mapa con la ruta real devuelta por GAS/Google Maps.
+    // Si no llega overviewPolyline/puntosRuta, usa el fallback por localidad.
+    function iniciarMapaRuta(paradasOrdenadas, opcionesRuta = {}) {
+        const contenedor = document.getElementById('mapaRuta');
+
+        if (mapaLeaflet) {
+            mapaLeaflet.remove();
+            mapaLeaflet = null;
+        }
+
+        const BASE = { lat: -34.3700, lng: -58.6430 };
+
+        mapaLeaflet = L.map(contenedor, {
+            scrollWheelZoom: false,
+            zoomControl: true
+        });
+
+        Simulador.mapa(mapaLeaflet);
+
+        let puntosMarcadores = [];
+
+        // Preferido: puntos exactos que vienen de cada leg de Google Maps.
+        if (Array.isArray(opcionesRuta.puntosRuta) && opcionesRuta.puntosRuta.length > 1) {
+            puntosMarcadores = opcionesRuta.puntosRuta.map((p, i) => {
+                const esBase = i === 0 || i === opcionesRuta.puntosRuta.length - 1;
+                const num = esBase ? null : i;
+                const paradaRef = !esBase ? paradasOrdenadas[num - 1] : null;
+                return {
+                    lat: Number(p.lat),
+                    lng: Number(p.lng),
+                    label: (paradaRef && paradaRef.label) || p.label || (i === 0 ? '🟢 Base: Benavidez' : `Parada ${i}`),
+                    ciudadMapa: (paradaRef && paradaRef.ciudad) || p.label || '',
+                    esBase: esBase,
+                    num: num
+                };
+            }).filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+        } else {
+            // Fallback: base → paradas por localidad/dirección → base.
+            puntosMarcadores = [{ lat: BASE.lat, lng: BASE.lng, label: '🟢 Base: Benavidez', esBase: true, num: null }];
+
+            paradasOrdenadas.forEach((parada, i) => {
+                // Importante: no cortar por coma. buscarCoords necesita la dirección completa para tomar la localidad final.
+                let coords = buscarCoords(parada.ciudad || '');
+                if (coords) {
+                    puntosMarcadores.push({
+                        lat: coords.lat,
+                        lng: coords.lng,
+                        label: parada.label,
+                        ciudadMapa: parada.ciudad,
+                        esBase: false,
+                        num: i + 1
+                    });
+                } else {
+                    console.warn('No encontré coordenadas para:', parada.ciudad);
+                }
+            });
+
+            puntosMarcadores.push({ lat: BASE.lat, lng: BASE.lng, label: '🏁 Regreso a Base', esBase: true, num: null });
+        }
+
+        // Preferido: traza real por calles desde los pasos de Google Maps.
+        // Esto evita volver al dibujo recto entre puntos cuando overviewPolyline no viene en la respuesta.
+        let lineaIda = [];
+        let lineaVuelta = [];
+        let rutaRealBounds = [];
+        let usoRutaReal = false;
+
+        if (Array.isArray(opcionesRuta.itinerario)) {
+            opcionesRuta.itinerario.forEach(leg => {
+                let destinoLinea = leg.esVuelta ? lineaVuelta : lineaIda;
+                (leg.stepPolylines || []).forEach(encoded => {
+                    const pts = decodePolyline(encoded);
+                    if (pts.length > 1) {
+                        if (destinoLinea.length && pts.length) pts.shift();
+                        destinoLinea.push(...pts);
+                    }
+                });
+            });
+        }
+
+        if (lineaIda.length > 1 || lineaVuelta.length > 1) {
+            usoRutaReal = true;
+            rutaRealBounds = lineaIda.concat(lineaVuelta);
+            if (lineaIda.length > 1) {
+                L.polyline(lineaIda, {
+                    color: '#2980b9',
+                    weight: 4,
+                    opacity: 0.9
+                }).addTo(mapaLeaflet);
+            }
+            if (lineaVuelta.length > 1) {
+                L.polyline(lineaVuelta, {
+                    color: '#27ae60',
+                    weight: 3,
+                    opacity: 0.75,
+                    dashArray: '10,6'
+                }).addTo(mapaLeaflet);
+            }
+        } else {
+            // Segundo intento: overviewPolyline completo de Google Maps.
+            const polylineReal = decodePolyline(opcionesRuta.overviewPolyline || '');
+            if (polylineReal.length > 1) {
+                usoRutaReal = true;
+                rutaRealBounds = polylineReal;
+                L.polyline(polylineReal, {
+                    color: '#2980b9',
+                    weight: 4,
+                    opacity: 0.9
+                }).addTo(mapaLeaflet);
+            } else {
+                // Último fallback: línea recta entre puntos, solo para no dejar el mapa vacío.
+                const ida = puntosMarcadores.slice(0, -1);
+                if (ida.length > 1) {
+                    L.polyline(ida.map(p => [p.lat, p.lng]), {
+                        color: '#2980b9',
+                        weight: 4,
+                        opacity: 0.9
+                    }).addTo(mapaLeaflet);
+                }
+
+                const ultimaParada = puntosMarcadores[puntosMarcadores.length - 2];
+                if (ultimaParada) {
+                    L.polyline([[ultimaParada.lat, ultimaParada.lng], [BASE.lat, BASE.lng]], {
+                        color: '#27ae60',
+                        weight: 3,
+                        opacity: 0.75,
+                        dashArray: '10,6'
+                    }).addTo(mapaLeaflet);
+                }
+
+                console.warn('El GAS no envió stepPolylines ni overviewPolyline. Se usó fallback recto entre puntos. Actualizá el GAS completo corregido.');
+            }
+        }
+
+        // Marcadores inteligentes: evita superposición cuando hay paradas muy cercanas.
+        // Regla usada:
+        // - 1 parada: marcador normal.
+        // - 2 o 3 paradas cercanas visualmente: se abren en abanico alrededor del punto real.
+        // - 4 o más paradas cercanas: se agrupan en un único marcador tipo "2-5" con popup detallado.
+        let capaMarcadoresRuta = L.layerGroup().addTo(mapaLeaflet);
+        redibujarMarcadoresRutaActual = null;
+
+        function crearIconoNumeroMapa(num) {
+            return L.divIcon({
+                className: 'marker-numero-ruta',
+                html: `
+                    <div style="
+                        background:#2980b9;
+                        color:#fff;
+                        border:3px solid #fff;
+                        border-radius:999px;
+                        width:30px;
+                        height:30px;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        font-weight:800;
+                        font-size:13px;
+                        font-family:'Segoe UI', sans-serif;
+                        box-shadow:0 2px 7px rgba(0,0,0,0.28);
+                    ">${num}</div>
+                `,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -16]
+            });
+        }
+
+        function crearIconoGrupoMapa(texto, cantidad) {
+            const ancho = Math.max(38, Math.min(72, 26 + String(texto).length * 9));
+            return L.divIcon({
+                className: 'marker-grupo-ruta',
+                html: `
+                    <div style="
+                        background:#1f618d;
+                        color:#fff;
+                        border:3px solid #fff;
+                        border-radius:999px;
+                        min-width:${ancho}px;
+                        height:34px;
+                        padding:0 8px;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        gap:4px;
+                        font-weight:800;
+                        font-size:12px;
+                        font-family:'Segoe UI', sans-serif;
+                        box-shadow:0 2px 8px rgba(0,0,0,0.32);
+                        white-space:nowrap;
+                    ">${texto}<span style="font-size:10px;opacity:.85;">(${cantidad})</span></div>
+                `,
+                iconSize: [ancho, 34],
+                iconAnchor: [ancho / 2, 17],
+                popupAnchor: [0, -18]
+            });
+        }
+
+        function popupParadaMapa(p) {
+            const obs = observacionesRuta[p.ciudadMapa] ? `<br><span style="color:#7d6608;"><b>Obs.:</b> ${escapeHtml(observacionesRuta[p.ciudadMapa])}</span>` : '';
+            return `<b>Parada ${p.num}</b><br>${p.label || ''}${obs}`;
+        }
+
+        function popupGrupoMapa(grupo) {
+            return grupo
+                .sort((a, b) => Number(a.num) - Number(b.num))
+                .map(p => {
+                    const obs = observacionesRuta[p.ciudadMapa] ? `<br><span style="color:#7d6608;"><b>Obs.:</b> ${escapeHtml(observacionesRuta[p.ciudadMapa])}</span>` : '';
+                    return `<div style="margin-bottom:6px;"><b>${p.num}.</b> ${p.label || ''}${obs}</div>`;
+                })
+                .join('');
+        }
+
+        function getReglasAgrupacionMarcadores() {
+            // Agrupado balanceado:
+            // - Agrupa solo cuando los números realmente se pisan en pantalla.
+            // - Evita el "efecto cadena" donde 3 puntos medianamente cercanos terminan como un grupo grande.
+            // - De lejos, 2 o 3 puntos MUY pegados se muestran como pastilla.
+            // - De cerca, 2 o 3 puntos se abren en abanico; 4+ se agrupan.
+            const zoom = mapaLeaflet ? mapaLeaflet.getZoom() : 11;
+
+            if (zoom <= 10) return { px: 32, metros: 180, maxSpreadPx: 58, agruparDesde: 2 };
+            if (zoom <= 11) return { px: 30, metros: 150, maxSpreadPx: 54, agruparDesde: 2 };
+            if (zoom <= 12) return { px: 28, metros: 110, maxSpreadPx: 50, agruparDesde: 3 };
+            if (zoom <= 13) return { px: 26, metros: 80,  maxSpreadPx: 48, agruparDesde: 4 };
+            return { px: 24, metros: 50, maxSpreadPx: 44, agruparDesde: 4 };
+        }
+
+        function distanciaVisualPx(a, b) {
+            const pa = mapaLeaflet.latLngToLayerPoint([a.lat, a.lng]);
+            const pb = mapaLeaflet.latLngToLayerPoint([b.lat, b.lng]);
+            return pa.distanceTo(pb);
+        }
+
+        function distanciaRealM(a, b) {
+            return L.latLng(a.lat, a.lng).distanceTo(L.latLng(b.lat, b.lng));
+        }
+
+        function maxSpreadVisualPx(puntosGrupo) {
+            let max = 0;
+            for (let i = 0; i < puntosGrupo.length; i++) {
+                for (let j = i + 1; j < puntosGrupo.length; j++) {
+                    max = Math.max(max, distanciaVisualPx(puntosGrupo[i], puntosGrupo[j]));
+                }
+            }
+            return max;
+        }
+
+        function puedeSumarseAlGrupo(grupo, candidato, reglas) {
+            // Tiene que estar cerca de al menos un punto del grupo...
+            const cercaDeAlguno = grupo.some(g =>
+                distanciaVisualPx(g, candidato) <= reglas.px ||
+                distanciaRealM(g, candidato) <= reglas.metros
+            );
+
+            if (!cercaDeAlguno) return false;
+
+            // ...pero el grupo completo no puede quedar demasiado abierto.
+            // Esto evita agrupar 3-5 si el 3 y el 5 quedan lejos visualmente.
+            const spreadSiAgrego = maxSpreadVisualPx([...grupo, candidato]);
+            return spreadSiAgrego <= reglas.maxSpreadPx;
+        }
+
+        function dividirEnGruposVisuales(puntos) {
+            const reglas = getReglasAgrupacionMarcadores();
+            const grupos = [];
+            const usados = new Set();
+
+            for (let i = 0; i < puntos.length; i++) {
+                if (usados.has(i)) continue;
+
+                const grupo = [puntos[i]];
+                usados.add(i);
+
+                for (let j = i + 1; j < puntos.length; j++) {
+                    if (usados.has(j)) continue;
+
+                    if (puedeSumarseAlGrupo(grupo, puntos[j], reglas)) {
+                        grupo.push(puntos[j]);
+                        usados.add(j);
+                    }
+                }
+
+                grupos.push(grupo);
+            }
+
+            return grupos;
+        }
+
+        function puntoOffsetRadial(p, idx, total, radioPx = 28) {
+            const centro = mapaLeaflet.latLngToLayerPoint([p.lat, p.lng]);
+            const anguloInicial = -Math.PI / 2; // empieza arriba
+            const angulo = anguloInicial + (2 * Math.PI * idx / total);
+            const offset = L.point(
+                Math.cos(angulo) * radioPx,
+                Math.sin(angulo) * radioPx
+            );
+            const nuevo = centro.add(offset);
+            return mapaLeaflet.layerPointToLatLng(nuevo);
+        }
+
+        function dibujarMarcadoresRuta() {
+            capaMarcadoresRuta.clearLayers();
+
+            // Base y regreso se dibujan normales.
+            puntosMarcadores.filter(p => p.esBase).forEach((p) => {
+                L.circleMarker([p.lat, p.lng], {
+                    radius: 11,
+                    fillColor: '#27ae60',
+                    color: '#ffffff',
+                    weight: 3,
+                    fillOpacity: 1
+                }).addTo(capaMarcadoresRuta).bindPopup(`<b>${p.label}</b>`);
+            });
+
+            const entregas = puntosMarcadores.filter(p => !p.esBase);
+            const reglasAgrupacion = getReglasAgrupacionMarcadores();
+            const grupos = dividirEnGruposVisuales(entregas);
+
+            grupos.forEach(grupo => {
+                grupo.sort((a, b) => Number(a.num) - Number(b.num));
+
+                if (grupo.length === 1) {
+                    const p = grupo[0];
+                    L.marker([p.lat, p.lng], {
+                        icon: crearIconoNumeroMapa(p.num),
+                        zIndexOffset: 500 + Number(p.num || 0)
+                    }).addTo(capaMarcadoresRuta).bindPopup(popupParadaMapa(p));
+                    return;
+                }
+
+                // En zoom lejano, 2 o 3 paradas realmente pisadas se agrupan.
+                // En zoom cercano, 2 o 3 se abren en abanico para poder tocar cada una.
+                if (grupo.length < reglasAgrupacion.agruparDesde && grupo.length <= 3) {
+                    grupo.forEach((p, idx) => {
+                        const pos = puntoOffsetRadial(p, idx, grupo.length, 32);
+
+                        // Línea muy fina desde el número desplazado hasta el punto real.
+                        L.polyline([[p.lat, p.lng], [pos.lat, pos.lng]], {
+                            color: '#2c3e50',
+                            weight: 1,
+                            opacity: 0.35,
+                            dashArray: '2,3'
+                        }).addTo(capaMarcadoresRuta);
+
+                        L.marker([pos.lat, pos.lng], {
+                            icon: crearIconoNumeroMapa(p.num),
+                            zIndexOffset: 600 + Number(p.num || 0)
+                        }).addTo(capaMarcadoresRuta).bindPopup(popupParadaMapa(p));
+                    });
+                    return;
+                }
+
+                // Marcador agrupado: se usa para 4+ siempre, y también para 2/3 cuando el zoom está lejos.
+                const puntosLayer = grupo.map(g => mapaLeaflet.latLngToLayerPoint([g.lat, g.lng]));
+                const centroLayer = puntosLayer.reduce((acc, pt) => acc.add(pt), L.point(0, 0)).divideBy(puntosLayer.length);
+                const centroLatLng = mapaLeaflet.layerPointToLatLng(centroLayer);
+                const nums = grupo.map(g => g.num);
+                const texto = `${nums[0]}-${nums[nums.length - 1]}`;
+
+                L.marker([centroLatLng.lat, centroLatLng.lng], {
+                    icon: crearIconoGrupoMapa(texto, grupo.length),
+                    zIndexOffset: 900
+                }).addTo(capaMarcadoresRuta).bindPopup(popupGrupoMapa(grupo));
+            });
+        }
+
+        const leyenda = L.control({ position: 'bottomleft' });
+        leyenda.onAdd = function() {
+            let div = L.DomUtil.create('div');
+            div.style.cssText = 'background:white; padding:6px 10px; border-radius:6px; border:1px solid #dee2e6; font-size:11px; line-height:1.8; font-family:Segoe UI,sans-serif;';
+            div.innerHTML = `
+                <span style="color:#27ae60;">●</span> Base Benavidez<br>
+                <span style="color:#2980b9;">——</span> Ruta de entrega<br>
+                <span style="color:#27ae60;">- -</span> Regreso
+            `;
+            return div;
+        };
+        leyenda.addTo(mapaLeaflet);
+
+        let boundsCoords = rutaRealBounds.length > 1 ? rutaRealBounds : puntosMarcadores.map(p => [p.lat, p.lng]);
+
+        if (boundsCoords.length > 1) {
+            ultimaBoundsMapaRuta = L.latLngBounds(boundsCoords);
+            mapaLeaflet.fitBounds(ultimaBoundsMapaRuta, { padding: [32, 32] });
+        } else {
+            ultimaBoundsMapaRuta = L.latLngBounds([[BASE.lat, BASE.lng]]);
+            mapaLeaflet.setView([BASE.lat, BASE.lng], 11);
+        }
+
+        redibujarMarcadoresRutaActual = dibujarMarcadoresRuta;
+        dibujarMarcadoresRuta();
+        mapaLeaflet.on('zoomend moveend', dibujarMarcadoresRuta);
+
+        setTimeout(() => {
+            mapaLeaflet.invalidateSize();
+            dibujarMarcadoresRuta();
+        }, 150);
+    }
+
+    let listaPedidos = [];
+    let restriccionesRuta = {};
+    let observacionesRuta = {};
+    let cantidadParadasRutaActual = 0;
+
+
+    function escapeHtml(valor) {
+        return String(valor ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function normalizarRestriccion(valor) {
+        const v = String(valor || 'AUTO').toUpperCase();
+        if (v === 'PRIMERO' || v === 'ULTIMO') return v;
+        if (/^POS_\d+$/.test(v)) return v;
+        if (/^\d+$/.test(v)) return 'POS_' + v;
+        return 'AUTO';
+    }
+
+    function actualizarRestriccionRuta(ciudadMapa, valor) {
+        const restriccion = normalizarRestriccion(valor);
+
+        // Evita dos paradas con la misma posición manual.
+        // Si asignás "Posición 2" a una parada, libera esa misma posición en otra.
+        if (/^POS_\d+$/.test(restriccion)) {
+            Object.keys(restriccionesRuta).forEach(k => {
+                if (k !== ciudadMapa && restriccionesRuta[k] === restriccion) delete restriccionesRuta[k];
+            });
+        }
+
+        if (restriccion === 'AUTO') delete restriccionesRuta[ciudadMapa];
+        else restriccionesRuta[ciudadMapa] = restriccion;
+    }
+
+    function restaurarRutaAutomatica() {
+        restriccionesRuta = {};
+        ejecutarCalculoBackend();
+    }
+
+    function renderControlRestriccion(ciudadMapa, totalParadas) {
+        const actual = normalizarRestriccion(restriccionesRuta[ciudadMapa]);
+        const total = Math.max(1, Number(totalParadas || cantidadParadasRutaActual || 0));
+
+        let badge = '';
+        if (actual === 'PRIMERO') badge = '<span class="badge-restriccion-ruta">🔒 Primero</span>';
+        else if (actual === 'ULTIMO') badge = '<span class="badge-restriccion-ruta">🔚 Último</span>';
+        else if (/^POS_\d+$/.test(actual)) {
+            badge = `<span class="badge-restriccion-ruta">#️⃣ Pos. ${actual.replace('POS_', '')}</span>`;
+        }
+
+        let opcionesPosicion = '';
+        for (let i = 1; i <= total; i++) {
+            const val = 'POS_' + i;
+            opcionesPosicion += `<option value="${val}" ${actual === val ? 'selected' : ''}>Posición ${i}</option>`;
+        }
+
+        return `
+            <select class="control-restriccion-ruta" data-ciudad="${escapeHtml(ciudadMapa)}" onchange="actualizarRestriccionRuta(this.dataset.ciudad, this.value)">
+                <option value="AUTO" ${actual === 'AUTO' ? 'selected' : ''}>Automático</option>
+                ${opcionesPosicion}
+                <option value="PRIMERO" ${actual === 'PRIMERO' ? 'selected' : ''}>Ir primero</option>
+                <option value="ULTIMO" ${actual === 'ULTIMO' ? 'selected' : ''}>Ir último</option>
+            </select>${badge}
+        `;
+    }
+
+    function actualizarComentarioRuta(ciudadMapa, valor) {
+        const txt = String(valor || '').trim();
+        if (txt) observacionesRuta[ciudadMapa] = txt;
+        else delete observacionesRuta[ciudadMapa];
+
+        // Actualiza el bloque imprimible sin recalcular la ruta.
+        const id = 'comentarioPrint_' + btoa(unescape(encodeURIComponent(ciudadMapa))).replace(/=/g, '');
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = txt ? '📝 Obs.: ' + escapeHtml(txt) : '';
+    }
+
+    function comentarioIdRuta(ciudadMapa) {
+        return 'comentarioPrint_' + btoa(unescape(encodeURIComponent(ciudadMapa))).replace(/=/g, '');
+    }
+
+    function renderComentarioRuta(ciudadMapa) {
+        const valor = observacionesRuta[ciudadMapa] || '';
+        const idPrint = comentarioIdRuta(ciudadMapa);
+        return `
+            <div class="comentario-ruta-wrap">
+                <span class="comentario-ruta-label">Obs.:</span>
+                <textarea class="comentario-ruta-input" rows="1" data-ciudad="${escapeHtml(ciudadMapa)}" placeholder="Comentario para imprimir: llamar antes, portón lateral, recibe hasta las 12, etc." oninput="actualizarComentarioRuta(this.dataset.ciudad, this.value)">${escapeHtml(valor)}</textarea>
+            </div>
+            <div id="${idPrint}" class="comentario-ruta-print">${valor ? '📝 Obs.: ' + escapeHtml(valor) : ''}</div>
+        `;
+    }
+
+    function toggleTablaPedidos() {
+        let tabla = document.getElementById("tablaPedidos");
+        let btn = document.getElementById("btnToggleTabla");
+        if (tabla.style.display === "none" || tabla.style.display === "") {
+            tabla.style.display = "table"; btn.innerText = "OCULTAR DETALLE DE PEDIDOS ⬆";
+        } else {
+            tabla.style.display = "none"; btn.innerText = "VER DETALLE DE PEDIDOS Y PRECIOS ⬇";
+        }
+    }
+
+    function dibujarTabla(conPrecios = false) {
+        const tbody = document.getElementById('tablaBody');
+        tbody.innerHTML = "";
+        listaPedidos.forEach((p, idx) => {
+            let tr = document.createElement('tr');
+            let opcionesHTML = `
+                <option value="24hs" ${p.urgencia==='24hs'?'selected':''}>24 HS</option>
+                <option value="48hs" ${p.urgencia==='48hs'?'selected':''}>48 HS</option>
+                <option value="72hs" ${p.urgencia==='72hs'?'selected':''}>72 HS</option>
+                <option value="URGENTE" ${p.urgencia==='URGENTE'?'selected':''}>URGENTES</option>
+            `;
+
+            let celdaTarifa = `<span style='color:#7f8c8d; font-style: italic;'>⏳ Calc...</span>`;
+            let celdaTotal = `-`;
+
+            if (conPrecios) {
+                if (p.tarifaAplicada > 0) {
+                    celdaTarifa = `$ ${p.tarifaAplicada.toLocaleString('es-AR')}`;
+                    celdaTotal = `$ ${p.ingresoTotal.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 0})}`;
+                } else {
+                    celdaTarifa = `<span style='color:#c0392b; font-weight:bold;'>Sin Tarifa</span>`;
+                    celdaTotal = `<span style='color:#c0392b; font-weight:bold;'>$ 0</span>`;
+                }
+            }
+
+            tr.innerHTML = `
+                <td>${p.delivery}</td>
+                <td><span style="color:#7f8c8d;">${p.serie}</span></td>
+                <td>${p.ciudadZona}</td>
+                <td><strong>${p.cliente}</strong></td>
+                <td>${p.kilos.toLocaleString('es-AR')} kg</td>
+                <td><select onchange="actualizarUrgenciaFila(${idx}, this.value)">${opcionesHTML}</select></td>
+                <td>${celdaTarifa}</td>
+                <td><strong style="color: #27ae60;">${celdaTotal}</strong></td>
+            `;
+            tbody.appendChild(tr);
+        });
+        document.getElementById('btnToggleTabla').style.display = "block";
+    }
+
+    function actualizarUrgenciaFila(indexArray, nuevaUrgencia) {
+        listaPedidos[indexArray].urgencia = nuevaUrgencia;
+        ejecutarCalculoBackend();
+    }
+
+    function recalcularSiHayDatos() {
+        if (listaPedidos.length > 0) ejecutarCalculoBackend();
+    }
+
+    function formatoHora(minutosTotales) {
+        let horas = Math.floor(minutosTotales / 60);
+        let minutos = Math.floor(minutosTotales % 60);
+        return horas > 0 ? `${horas}h ${minutos}m` : `${minutos}m`;
+    }
+
+    function procesarDatos() {
+        const rawData = document.getElementById('pasteArea').value.trim();
+        if (!rawData) return alert("Pega datos de pedidos primero.");
+
+        Papa.parse(rawData, {
+            delimiter: "\t", skipEmptyLines: true,
+            complete: function(results) {
+                listaPedidos = [];
+                let datos = results.data;
+
+                let startIdx = (datos[0].join("").toUpperCase().includes("SERIE") ||
+                                datos[0].join("").toUpperCase().includes("DELIVERY")) ? 1 : 0;
+
+                for (let i = startIdx; i < datos.length; i++) {
+                    let row = datos[i];
+                    if (row.length < 8) continue;
+
+                    let serie      = row[1] ? row[1].trim() : "-";
+                    let delivery   = row[2] ? row[2].trim() : "-";
+                    let ruta       = row[3] ? String(row[3]).trim() : "";
+                    let cliente    = row[4] ? row[4].toUpperCase().trim() : "DESCONOCIDO";
+
+                    let pesoStr    = String(row[5]).replace(/\./g, '').replace(',', '.');
+                    let peso       = parseFloat(pesoStr);
+
+                    let direccion  = row[6] ? row[6].toUpperCase().trim() : "";
+                    let ciudadBase = row[7] ? row[7].toUpperCase().trim() : "";
+
+                    let ciudadParaMapa = direccion !== "" ? `${direccion}, ${ciudadBase}` : ciudadBase;
+
+                    if (!isNaN(peso) && peso > 0) {
+                        listaPedidos.push({
+                            delivery: delivery,
+                            serie: serie,
+                            cliente: cliente,
+                            ciudadMapa: ciudadParaMapa,
+                            ciudadZona: ciudadBase,
+                            ruta: ruta,
+                            urgencia: document.getElementById('tipoProductoGlobal').value,
+                            kilos: peso,
+                            tarifaAplicada: 0,
+                            ingresoTotal: 0
+                        });
+                    }
+                }
+
+                if (listaPedidos.length === 0) return alert("No se detectaron pesos válidos. Revisa el formato.");
+
+                dibujarTabla(false);
+                ejecutarCalculoBackend();
+            }
+        });
+    }
+
+    let calculoEnCurso = false;
+    let recalculoPendiente = false;
+    async function ejecutarCalculoBackend() {
+        if (calculoEnCurso) { recalculoPendiente = true; return; }
+        calculoEnCurso = true;
+        const btn = document.getElementById('btnProcesar');
+        const spinner = document.getElementById('mainSpinner');
+        const panel = document.getElementById('panelResultados');
+
+        btn.disabled = true;
+        spinner.style.display = "block";
+        panel.style.opacity = "0.5";
+
+        let gruposFinanzas = {};
+        let clientesAgrupadosLogistica = {};
+
+        let ciudadesUnicasSet = new Set();
+        let zonasSet = new Set();
+        let kilosTotales = 0;
+
+        let selTransp = document.getElementById('transporte').value;
+        let esSLI = selTransp.toUpperCase().includes("SLI");
+        let selEquipo = document.getElementById('tipoEquipo').value;
+
+        listaPedidos.forEach(p => {
+            kilosTotales += p.kilos;
+            if (p.ciudadMapa !== "") ciudadesUnicasSet.add(p.ciudadMapa);
+            if (p.ciudadZona !== "") zonasSet.add(p.ciudadZona);
+
+            let identificador = (p.serie && p.serie.trim() !== "" && p.serie.trim() !== "-") ? p.serie.trim() : p.delivery.trim();
+            let keyGrupo = identificador + "|" + p.ciudadZona + "|" + p.urgencia;
+
+            if (!gruposFinanzas[keyGrupo]) {
+                gruposFinanzas[keyGrupo] = {
+                    idGrupo: keyGrupo,
+                    cliente: p.cliente,
+                    ruta: p.ruta,
+                    urgencia: p.urgencia,
+                    peso: 0
+                };
+            }
+            gruposFinanzas[keyGrupo].peso += p.kilos;
+
+            let keyLogistica = p.cliente + "|" + p.ciudadMapa;
+            if (!clientesAgrupadosLogistica[keyLogistica]) {
+                clientesAgrupadosLogistica[keyLogistica] = { cliente: p.cliente, ciudadMapa: p.ciudadMapa, kilos: 0 };
+            }
+            clientesAgrupadosLogistica[keyLogistica].kilos += p.kilos;
+        });
+
+        let ciudadesArray = Array.from(ciudadesUnicasSet);
+        cantidadParadasRutaActual = ciudadesArray.length;
+        let zonasArray = Array.from(zonasSet);
+
+        let corredorElegido = "NORTE";
+        for (let zona of zonasArray) {
+            if (zonasPeaje["SUR"].includes(zona)) { corredorElegido = "SUR"; break; }
+            if (zonasPeaje["OESTE"].includes(zona)) { corredorElegido = "OESTE"; }
+            if (zonasPeaje["CABA"].includes(zona) && corredorElegido === "NORTE") { corredorElegido = "CABA"; }
+        }
+
+        let nombresPeaje = "Autopistas del Sol (Pana)";
+        if (corredorElegido === "CABA") nombresPeaje = "Pana + Autopistas Urbanas (AUSA)";
+        if (corredorElegido === "OESTE") nombresPeaje = "Pana + Acceso Oeste";
+        if (corredorElegido === "SUR") nombresPeaje = "Pana + AUSA + AUBASA (Dock Sud/Hudson)";
+
+        const payload = {
+            transporte: selTransp,
+            tipoEquipo: selEquipo,
+            ayudante: document.getElementById('ayudante').value,
+            zona: document.getElementById('zonaCompra').value,
+            vuelta: document.getElementById('vuelta').value,
+            corredorPeaje: corredorElegido,
+            kilosTotales: kilosTotales,
+            ciudades: ciudadesArray,
+            restriccionesRuta: restriccionesRuta,
+            grupos: Object.values(gruposFinanzas)
+        };
+
+        try {
+            let data = await Simulador.calcular(payload);
+
+            if (data.ok) {
+                panel.style.display = "block";
+                panel.style.opacity = "1";
+
+                listaPedidos.forEach((p) => {
+                    let identificador = (p.serie && p.serie.trim() !== "" && p.serie.trim() !== "-") ? p.serie.trim() : p.delivery.trim();
+                    let keyGrupo = identificador + "|" + p.ciudadZona + "|" + p.urgencia;
+                    let tarifaRevisada = data.detalleTarifas ? (data.detalleTarifas[keyGrupo] || 0) : 0;
+                    p.tarifaAplicada = tarifaRevisada;
+                    p.ingresoTotal = p.kilos * tarifaRevisada;
+                });
+                dibujarTabla(true);
+
+                let tiempoDescargaMinutosTotal = 0;
+                let kmRecorridoIda = 0;
+                let kmVuelta = 0;
+
+                let htmlRuta = `<h4>📍 Hoja de Ruta Operativa (Puerta a Puerta)</h4>`;
+
+                if (esSLI) {
+                    htmlRuta += `<div class="ruta-peaje" style="background: #e8f4f8; border-color: #3498db; color: #2980b9;">
+                                  🛣️ <b>Zona Tarifaria de Peajes:</b> ${corredorElegido} (${nombresPeaje})
+                                 </div>`;
+                } else {
+                    htmlRuta += `<div class="ruta-peaje" style="background: #fdfdfd; border-color: #ced4da; color: #6c757d;">
+                                  🛣️ <b>Peajes:</b> Absorbidos por el transportista
+                                 </div>`;
+                }
+
+                htmlRuta += `<div class="ruta-step">🟢 <b>Base: BENAVIDEZ</b></div>`;
+
+                if (data.modoOrden === 'OPERATIVO' || data.modoOrden === 'MANUAL') {
+                    const textoOrden = data.modoOrden === 'MANUAL'
+                        ? 'se respetaron las posiciones manuales elegidas en el tracking.'
+                        : 'se respetaron las paradas marcadas como primero/último.';
+                    htmlRuta += `<div class="ruta-peaje" style="background:#fffdf2; border-color:#f1c40f; color:#7d6608;">🔒 <b>Orden operativo aplicado:</b> ${textoOrden}</div>`;
+                }
+
+                if (data.itinerario && data.ordenOptimo) {
+                    data.itinerario.forEach((paso, index) => {
+                        let kmDelTramo = paso.kmValor;
+                        if (kmDelTramo === undefined) {
+                            let textoKm = String(paso.km).toLowerCase();
+                            kmDelTramo = parseFloat(textoKm.replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+                            if (textoKm.includes(' m') && !textoKm.includes('km')) kmDelTramo = kmDelTramo / 1000;
+                        }
+
+                        if (paso.tienePeaje && esSLI) {
+                            htmlRuta += `<div class="ruta-peaje" style="margin-left: 10px; margin-bottom: 4px; padding: 4px 10px;">
+                                            🚧 <b>Atención:</b> Cabinas de peaje en este tramo.
+                                         </div>`;
+                        }
+
+                        if (paso.esVuelta) {
+                            kmVuelta = kmDelTramo;
+                            htmlRuta += `<div class="ruta-viaje" style="border-left-color: #2ecc71;">
+                                            🏁 <b>Regreso a Base</b> <i>(${paso.tiempo} / ${paso.km})</i>
+                                         </div>`;
+                        } else {
+                            kmRecorridoIda += kmDelTramo;
+                            let indiceCiudadOriginal = data.ordenOptimo[index];
+                            let nombreCiudadReal = ciudadesArray[indiceCiudadOriginal];
+
+                            htmlRuta += `<div class="ruta-viaje">⬇ Tránsito a <b>${index + 1}. ${nombreCiudadReal.split(",")[0]}</b> <i>(${paso.tiempo} / ${paso.km})</i></div>`;
+
+                            let clientesEnDestino = Object.values(clientesAgrupadosLogistica).filter(c => c.ciudadMapa === nombreCiudadReal);
+                            let minCallejeo = clientesEnDestino.length * MINUTOS_CALLEJEO_POR_PARADA;
+                            tiempoDescargaMinutosTotal += minCallejeo;
+
+                            let nroParada = index + 1;
+                            htmlRuta += `<div class="ruta-step"><span class="num-parada-tracking">${nroParada}</span>📍 <b>${nombreCiudadReal}</b> <i style="font-size:11px; color:#e67e22;">(Posic: ${minCallejeo} min)</i>${renderControlRestriccion(nombreCiudadReal, ciudadesArray.length)}${renderComentarioRuta(nombreCiudadReal)}</div>`;
+
+                            clientesEnDestino.forEach(cli => {
+                                let esExpreso = /\b(EXPRESO|TTE|TRANSPORTE)\b/.test(cli.cliente);
+                                let minDesc = esExpreso
+                                    ? MINUTOS_DESCARGA_RAPIDA_BASE + (Math.floor(cli.kilos / 500) * MINUTOS_EXTRA_RAPIDA_POR_500KG)
+                                    : MINUTOS_DESCARGA_BASE + (Math.floor(cli.kilos / 500) * MINUTOS_EXTRA_POR_500KG);
+                                tiempoDescargaMinutosTotal += minDesc;
+
+                                let badge = esExpreso
+                                    ? ' <span style="background:#d4edda; color:#155724; padding:2px 4px; border-radius:3px; font-size:10px;">⚡ Rápido</span>'
+                                    : '';
+
+                                htmlRuta += `<div class="ruta-cliente">
+                                    <b>${cli.cliente}</b>${badge}<br>
+                                    <span style="color:#6c757d; font-size:11px;">Consolidado: ${cli.kilos.toLocaleString('es-AR')} kg | ⏱️ Descarga: ${minDesc} min</span>
+                                </div>`;
+                            });
+                        }
+                    });
+
+                    // Actualizar tracking
+                    document.getElementById('panelTracking').innerHTML = htmlRuta;
+
+                    // Mostrar wrapper tracking + mapa
+                    document.getElementById('trackingToolbar').style.display = "flex";
+                    document.getElementById('trackingMapaWrapper').style.display = "grid";
+
+                    // Construir paradas EN EL ORDEN REAL del itinerario para trazar la ruta en el mapa
+                    let paradasOrdenadas = [];
+                    data.itinerario.forEach((paso, index) => {
+                        if (!paso.esVuelta) {
+                            let indiceCiudad = data.ordenOptimo[index];
+                            let nombreCiudad = ciudadesArray[indiceCiudad];
+                            let clientesAqui = Object.values(clientesAgrupadosLogistica)
+                                .filter(c => c.ciudadMapa === nombreCiudad)
+                                .map(c => c.cliente).join(', ');
+                            paradasOrdenadas.push({
+                                ciudad: nombreCiudad,
+                                label: `${nombreCiudad.split(',')[0]}<br><small>${clientesAqui}</small><br><small style="color:#7f8c8d;">${paso.km} — ${paso.tiempo}</small>`
+                            });
+                        }
+                    });
+                    iniciarMapaRuta(paradasOrdenadas, {
+                        puntosRuta: data.puntosRuta || [],
+                        overviewPolyline: data.overviewPolyline || "",
+                        itinerario: data.itinerario || []
+                    });
+                }
+
+                let tiempoOperativoTotal = Math.round(data.tiempoSinVuelta) + tiempoDescargaMinutosTotal;
+
+                if (esSLI) {
+                    document.getElementById('outKm').innerHTML = `${kmRecorridoIda.toFixed(1)} km <br><span style="font-size:11px; color:#7f8c8d;">+ vuelta ${kmVuelta.toFixed(1)} km</span>`;
+                } else {
+                    document.getElementById('outKm').innerHTML = `${kmRecorridoIda.toFixed(1)} km`;
+                }
+
+                document.getElementById('outTiempo').innerText = formatoHora(tiempoOperativoTotal);
+                document.getElementById('outKilos').innerText = kilosTotales.toLocaleString('es-AR') + " kg";
+                if (document.getElementById('outVenta')) document.getElementById('outVenta').innerText = "$ " + data.ventaTotal.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+
+                let capMax = getCapacidad(selEquipo);
+                let ocupacion = (kilosTotales / capMax) * 100;
+                let elOcupacion = document.getElementById('outOcupacion');
+                elOcupacion.innerText = ocupacion.toFixed(1) + "%";
+                if (ocupacion > 100) elOcupacion.style.color = "#c0392b";
+                else if (ocupacion < 60) elOcupacion.style.color = "#e67e22";
+                else elOcupacion.style.color = "#27ae60";
+
+                const sem = document.getElementById('semaforoContainer');
+                const txt = document.getElementById('outSemaforo');
+
+                if (ocupacion > 100) {
+                    sem.style.backgroundColor = "#c0392b";
+                    txt.innerText = "🚨 EXCESO DE PESO PARA EL CAMIÓN ELEGIDO";
+                    document.getElementById('outMargen').innerText = "Requerido cambiar de equipo.";
+                } else if (!data.hayCostoCompra) {
+                    sem.style.backgroundColor = "#7f8c8d";
+                    txt.innerText = "FALTA PARÁMETRO DE EVALUACIÓN (TARIFA BASE)";
+                    document.getElementById('outMargen').innerText = "";
+                } else if (data.margenPorcentual >= 25) {
+                    sem.style.backgroundColor = "#27ae60";
+                    txt.innerText = "VIAJE CON EFICIENCIA ÓPTIMA";
+                    document.getElementById('outMargen').innerText = "Margen Operativo: " + data.margenPorcentual.toFixed(1) + "%";
+                } else if (data.margenPorcentual >= 6) {
+                    sem.style.backgroundColor = "#f39c12";
+                    txt.innerText = "VIAJE ACEPTABLE (MARGEN AJUSTADO)";
+                    document.getElementById('outMargen').innerText = "Margen Operativo: " + data.margenPorcentual.toFixed(1) + "%";
+                } else {
+                    sem.style.backgroundColor = "#c0392b";
+                    txt.innerText = "VIAJE SUBOPTIMIZADO / ALTO COSTO ASOCIADO";
+                    document.getElementById('outMargen').innerText = "Margen Operativo: " + data.margenPorcentual.toFixed(1) + "%";
+                }
+
+                let htmlFinanzas = "";
+                htmlFinanzas += `<div class="finanzas-debug">`;
+                htmlFinanzas += `<strong style="color: #2980b9;">📏 Desglose Operativo</strong><br><br>`;
+                htmlFinanzas += `- Total Destinos: <b>${ciudadesArray.length}</b><br>`;
+                htmlFinanzas += `- KM Totales: <b>${(kmRecorridoIda + (esSLI ? kmVuelta : 0)).toFixed(1)} km</b><br>`;
+                htmlFinanzas += `- Tiempos Operativos: <b>${formatoHora(tiempoOperativoTotal)}</b><br>`;
+                htmlFinanzas += `</div>`;
+
+                htmlFinanzas += `<div class="finanzas-debug finanzas-admin">`;
+                htmlFinanzas += `<strong style="color: #27ae60;">💰 Resumen Administrativo</strong><br><br>`;
+                htmlFinanzas += `- Ingreso Bruto: <b>$ ${data.ventaTotal.toLocaleString('es-AR')}</b><br>`;
+                let costoFleteBase = data.costoFleteAplicado !== undefined ? data.costoFleteAplicado : (data.costoCompraTotal - data.peajeAplicado - data.costoAyudanteAplicado);
+                htmlFinanzas += `- Costo Flete: <b>$ ${costoFleteBase.toLocaleString('es-AR')}</b><br>`;
+                if (data.peajeAplicado > 0) {
+                    htmlFinanzas += `- Peajes: <b style="color: #d35400;">$ ${data.peajeAplicado.toLocaleString('es-AR')}</b><br>`;
+                }
+                if (data.costoAyudanteAplicado > 0) {
+                    htmlFinanzas += `- Ayudante: <b style="color: #8e44ad;">$ ${data.costoAyudanteAplicado.toLocaleString('es-AR')}</b><br>`;
+                }
+                htmlFinanzas += `<hr style="border: 0; border-top: 1px solid #2ecc71; margin: 8px 0;">`;
+                let colorRentabilidad = data.rentabilidad > 0 ? '#27ae60' : '#c0392b';
+                htmlFinanzas += `<b>Ganancia Neta: <span style="color: ${colorRentabilidad};">$ ${data.rentabilidad.toLocaleString('es-AR', {minimumFractionDigits: 0, maximumFractionDigits: 0})}</span></b>`;
+                htmlFinanzas += `</div>`;
+
+                htmlFinanzas += `<div class="finanzas-debug" style="background: #fffdf5; border-color: #f1c40f; grid-column: span 2;">`;
+                htmlFinanzas += `<strong style="color: #d35400;">🏆 Ranking Top 3 Mayor Rentabilidad</strong><br><br>`;
+
+                if (data.topRanking && data.topRanking.length > 0) {
+                    data.topRanking.forEach((opcion, i) => {
+                        let medalla = i === 0 ? "🥇" : (i === 1 ? "🥈" : "🥉");
+                        let isCurrent = (opcion.transporte === selTransp && opcion.equipo === selEquipo);
+                        let highlight = isCurrent ? "background: #eafaf1; border: 1px solid #2ecc71; padding: 6px; border-radius: 4px;" : "padding: 6px;";
+                        htmlFinanzas += `<div style="${highlight} margin-bottom: 6px; display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #eee;">`;
+                        htmlFinanzas += `<span>${medalla} <b>${opcion.transporte}</b> (${opcion.equipo})</span>`;
+                        let colorRent = opcion.rentabilidad > 0 ? '#27ae60' : '#c0392b';
+                        htmlFinanzas += `<span style="font-size:12px; text-align:right;">Costo: $${opcion.costoTotal.toLocaleString('es-AR', {maximumFractionDigits:0})}<br><b>Ganancia: <span style="color:${colorRent};">$${opcion.rentabilidad.toLocaleString('es-AR', {maximumFractionDigits:0})}</span></b> (${opcion.margen.toFixed(1)}%)</span>`;
+                        htmlFinanzas += `</div>`;
+                    });
+
+                    let best = data.topRanking[0];
+                    if (best.transporte !== selTransp || best.equipo !== selEquipo) {
+                        htmlFinanzas += `<div style="margin-top: 8px; color: #d35400;">💡 <b>Oportunidad:</b> Cambiar a <b>${best.transporte} (${best.equipo})</b> mejorará los números.</div>`;
+                    } else {
+                        htmlFinanzas += `<div style="margin-top: 8px; color: #27ae60;">✅ Estás simulando el escenario más rentable posible.</div>`;
+                    }
+                } else {
+                    htmlFinanzas += `<span style="color:#c0392b;">🔴 No se encontraron vehículos que soporten ${kilosTotales.toLocaleString('es-AR')} kg en esta zona.</span>`;
+                }
+                htmlFinanzas += `</div>`;
+
+                document.getElementById('panelFinanzas').innerHTML = htmlFinanzas;
+
+                let ordenDestinoAdmin = {};
+                if (data.ordenOptimo && Array.isArray(data.ordenOptimo)) {
+                    data.ordenOptimo.forEach((idxOriginal, i) => {
+                        const destino = ciudadesArray[idxOriginal];
+                        if (destino) ordenDestinoAdmin[destino] = i + 1;
+                    });
+                }
+                ultimoResumenAdmin = {
+                    data: data,
+                    listaPedidos: listaPedidos,
+                    selTransp: selTransp,
+                    selEquipo: selEquipo,
+                    zonaCompra: document.getElementById('zonaCompra').value,
+                    vuelta: document.getElementById('vuelta').value,
+                    ayudante: document.getElementById('ayudante').value,
+                    esSLI: esSLI,
+                    kilosTotales: kilosTotales,
+                    capMax: capMax,
+                    kmRecorridoIda: kmRecorridoIda,
+                    kmVuelta: kmVuelta,
+                    tiempoOperativoTotal: tiempoOperativoTotal,
+                    ordenDestino: ordenDestinoAdmin
+                };
+                generarReporteAdministracion(ultimoResumenAdmin);
+
+                if (data.logErrores) {
+                    document.getElementById('outLog').style.display = "block";
+                    document.getElementById('outLog').innerHTML = data.logErrores;
+                } else {
+                    document.getElementById('outLog').style.display = "none";
+                }
+
+            } else {
+                alert("Error en el servidor: " + data.error);
+            }
+        } catch (e) {
+            console.error("Error interno al procesar el resultado:", e);
+
+            const log = document.getElementById('outLog');
+            if (log) {
+                log.style.display = "block";
+                log.textContent = "No se pudo completar el c?lculo: " + (e.message || e);
+            } else {
+                alert("Error interno: " + (e.message || e));
+            }
+        } finally {
+            btn.disabled = false;
+            spinner.style.display = "none";
+            panel.style.opacity = "1";
+            calculoEnCurso = false;
+            if (recalculoPendiente) { recalculoPendiente = false; setTimeout(ejecutarCalculoBackend, 150); }
+        }
+    }
+</script>
+
+</body>
+</html>

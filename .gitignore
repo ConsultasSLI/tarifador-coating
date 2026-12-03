@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.clasp.json
+.clasprc.json
+*.log
+datos/
+*.csv
+*.xlsx
+*.xls
+.DS_Store
+accesos.local.json

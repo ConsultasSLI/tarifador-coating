@@ -1,0 +1,28 @@
+name: Publicar interfaz Coating
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar configuracion GAS
+        run: |
+          node -e "const fs=require('fs'),vm=require('vm'); const c={window:{}}; vm.runInNewContext(fs.readFileSync('public/config.js','utf8'),c); if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(c.window.COATING_CONFIG.gasUrl)) throw Error('Falta configurar el despliegue GAS seguro antes de publicar');"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4

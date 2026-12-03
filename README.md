@@ -1,32 +1,43 @@
-# Simulador de log?stica
+# Tarifador Coating: GitHub Pages + GAS
 
-Aplicaci?n local con una entrada por c?digo. El c?digo con importes abre la vista de Administraci?n; el c?digo sin importes abre la vista operativa de Tr?fico. Se conserva el margen porcentual y los indicadores de viabilidad en Tr?fico.
+GitHub Pages sirve la interfaz de `public/`. Google Apps Script valida los codigos, administra sesiones, consulta las tarifas, calcula los costos y filtra los importes segun el permiso. La interfaz no necesita un servidor Node en produccion.
 
-## Abrir
+## Estado
 
-Con Node.js 18 o posterior instalado, ejecutar `iniciar.cmd` o `npm start`, y abrir http://127.0.0.1:8080. El servidor escucha solo en esta computadora. No se configur? publicaci?n web.
+Adaptacion preparada a partir del script completo aportado por el usuario. No se ha instalado ni desplegado en el editor GAS. `public/config.js` queda sin URL hasta completar ese paso para evitar usar por error el despliegue antiguo sin autenticacion. El flujo de Pages se ejecuta manualmente y no publica con la URL vacia.
 
-## C?digos
+## 1. Instalar GAS
 
-Al primer inicio se crea `accesos.local.json` con dos c?digos aleatorios: `administracion` permite ver importes y `trafico` los oculta. Para cambiarlos, detener el servidor, editar ese archivo y volver a iniciar. Deben ser distintos. El archivo est? excluido de Git. La sesi?n dura ocho horas y permite cerrar sesi?n desde cada vista.
+Guardar una copia del codigo vigente del proyecto antes de reemplazarlo. En el mismo proyecto GAS, reemplazar el codigo por `gas/AccesoCoating.gs` seguido de `gas/MotorCoating.gs`, o crear esos dos archivos y quitar el codigo anterior duplicado. Debe existir una sola funcion `doPost` y una sola `doGet`. No agregar estos archivos junto a copias anteriores de las mismas funciones.
 
-La clave se valida en el servidor y los importes no se env?an a la vista de Tr?fico. Quien administra los archivos de esta computadora puede modificar la configuraci?n; este acceso no reemplaza los permisos del servicio GAS ni protege su URL externa.
+El motor conserva las reglas del script entregado: hoja de tarifas, cache de rutas de 10 minutos, restricciones de orden, peajes, ayudante y ranking. Solo se renombran las tres entradas originales para que todas las solicitudes pasen por el control de acceso.
 
-## Google Apps Script
+En Configuracion del proyecto > Propiedades de la secuencia de comandos, crear `COATING_ADMIN_CODE` y `COATING_TRAFICO_CODE` con codigos distintos de al menos 12 caracteres. Se pueden conservar los codigos locales existentes. Ejecutar `configurarAccesosCoating` desde el editor. Esta funcion guarda hashes con salt y elimina las propiedades con los codigos en claro. No colocar codigos en GitHub, HTML ni parametros de URL.
 
-El servidor local env?a el c?lculo al despliegue existente, sigue las redirecciones y valida la respuesta JSON. El l?mite de espera es de 65 segundos. No repite autom?ticamente la misma solicitud fallida. Los mensajes distinguen problemas de red, HTTP, acceso a Google y respuestas inesperadas. No se modificaron el proyecto GAS ni la hoja.
+Crear una version nueva del despliegue de aplicacion web, ejecutada como el propietario con acceso a las hojas y Maps. Para una interfaz publica de Pages con codigos propios, el despliegue debe admitir visitantes sin iniciar sesion en Google; los datos permanecen protegidos por la validacion de codigo/token en `doPost`. Si la cuenta Workspace lo impide, un administrador debe habilitar una modalidad compatible. Autorizar los servicios que solicite el proyecto.
 
-- Hoja: https://docs.google.com/spreadsheets/d/1VqGk8du72zoB8qq7IAU2xF56jem4o_7MEG6XwDOf4Xs/edit
-- Proyecto: https://script.google.com/u/0/home/projects/15VXRfjjCVe2VbZ-BPyEv4s_ShLFw51YXFyUMZYyCSwdLXka3fDLdUFfe/edit
+Actualizar el despliegue anterior que devolvia calculos sin autenticar, o retirarlo cuando deje de usarse, para que no quede una via de acceso directo a los importes. La version local antigua deja de ser compatible con la API nueva; se conserva separada como referencia.
 
-El c?digo remoto exacto todav?a no fue recuperado. La correcci?n local mejora las solicitudes y los errores; reducir el tiempo del c?lculo dentro de GAS requiere revisar esa versi?n y sus registros.
+## 2. Conectar y comprobar
 
-## Mapas
+Copiar la URL de la aplicacion terminada en `/exec` a `gasUrl` en `public/config.js`. No usar la URL del editor ni `/dev`.
 
-Ambas vistas usan el endpoint est?ndar de OpenStreetMap, env?an la referencia de origen y comparten el respaldo CARTO si falla la carga. Si ambos proveedores est?n bloqueados, se informa el problema conservando las paradas. Abrir siempre mediante el servidor, no como archivo HTML. Mapas y c?lculos requieren Internet.
+El cliente envia POST de tipo `text/plain` y sigue las redirecciones de ContentService, sin cookies ni preflight. Debe verificarse en el navegador real despues de desplegar GAS; si la red o los permisos bloquean la respuesta, el acceso mostrara un mensaje y no cambiara al endpoint antiguo.
 
-## Archivos y verificaci?n
+Las sesiones duran hasta seis horas y pueden terminar antes si Google elimina entradas de cache. El token se guarda solo en la sesion de esa pestana. Cerrar sesion lo revoca en GAS. Cambiar codigos mediante la funcion de configuracion invalida las sesiones anteriores.
 
-Una ?nica direcci?n `/app` sirve la vista seg?n el c?digo; los HTML internos se conservan separados para mantener impresi?n y funciones espec?ficas. La conexi?n y los mapas se comparten en `public/shared.js`. Los originales de `C:\Simulador` permanecen intactos.
+El codigo sin importes conserva margen porcentual y estados de viabilidad. GAS excluye montos, tarifas por cliente, valores monetarios del ranking y logs internos. Cambiar el HTML, abrir Administracion directamente o enviar otro rol no amplia los permisos.
 
-Se verificaron sintaxis, acceso, cierre de sesi?n, bloqueo de rutas directas, filtrado de importes y mensajes ante HTTP 403 y respuestas HTML con un servicio simulado. Falta validar un viaje real y la PC afectada por el bloqueo del mapa.
+## 3. Publicar Pages
+
+En Settings > Pages seleccionar GitHub Actions. Ejecutar manualmente el flujo `Publicar interfaz Coating` despues de probar la API. Solo se publica `public/`; `gas/`, pruebas y archivos locales no forman parte del sitio.
+
+Direccion esperada si GitHub habilita Pages para esta cuenta y repositorio: `https://consultassli.github.io/tarifador-coating/`. No considerar esa direccion activa hasta que el despliegue termine correctamente.
+
+El repositorio es privado. Si la cuenta no tiene un plan que permita Pages en repositorios privados, se necesitara un plan compatible o cambiarlo a publico. No cambiar la visibilidad automaticamente. El sitio Pages puede ser accesible por cualquiera, mientras que los datos requieren el codigo validado en GAS.
+
+## Verificacion
+
+`npm test` comprueba acceso, permisos ante roles manipulados, filtrado de montos, cierre de sesion, rotacion de codigos, bloqueo de consultas simultaneas, datos invalidos y sintaxis. La comprobacion completa de Google Sheets, Maps, CORS y GitHub Pages requiere el despliegue real y un viaje de ejemplo.
+
+No se versionan claves ni datos de pedidos. Proveedores incluidos: BAGUR, FERNANDEZ LEZCANO, MARTINEZ, SLI y RAGO LOGISTICA SRL. Las tarifas se mantienen en Google Sheets.

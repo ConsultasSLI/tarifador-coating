@@ -2,8 +2,9 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simulador de Eficiencia - Operaciones Pro</title>
+    <title>Tarifador Coating</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"/>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -657,7 +658,9 @@
     </div>
 </div>
 
-<script src="/shared.js"></script>
+<script src="config.js"></script>
+<script src="gas-client.js"></script>
+<script src="shared.js" data-role="trafico"></script>
 <script>
 
     const MINUTOS_CALLEJEO_POR_PARADA = 20;
@@ -1980,7 +1983,7 @@ window.addEventListener('afterprint', () => {
 
                 if (data.logErrores) {
                     document.getElementById('outLog').style.display = "block";
-                    document.getElementById('outLog').innerHTML = data.logErrores;
+                    document.getElementById('outLog').textContent = data.logErrores;
                 } else {
                     document.getElementById('outLog').style.display = "none";
                 }
